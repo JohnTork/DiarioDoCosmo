@@ -226,7 +226,9 @@ a:focus-visible {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
+  max-height: min(68vh, 46rem);
   border: 0;
+  object-fit: contain;
   background: #090b17;
 }
 

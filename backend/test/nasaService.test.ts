@@ -44,6 +44,29 @@ test("normaliza os campos opcionais ausentes como null", async () => {
   assert.equal(apod.copyright, null);
 });
 
+test("extrai o MP4 da resposta atual para uma publicação em vídeo", async () => {
+  globalThis.fetch = async () =>
+    nasaResponse({
+      date: "2026-11-25",
+      title: "SPHEREx Seeing Through Dust",
+      permalink: "https://science.nasa.gov/image-article/apod-test/",
+      media_type: "video",
+      explanation: "Descrição do vídeo.",
+      url: "https://science.nasa.gov/image-article/apod-test/",
+      hdurl: null,
+      basic_html:
+        '<video controls><source src="https://assets.science.nasa.gov/apod/video.mp4" type="video/mp4"></video>',
+    });
+
+  const apod = await getApod("2026-11-25");
+
+  assert.equal(apod.media_type, "video");
+  assert.equal(
+    apod.url,
+    "https://assets.science.nasa.gov/apod/video.mp4",
+  );
+});
+
 test("normaliza o formato atual, usando a imagem e a descrição da NASA", async () => {
   let requestUrl: URL | undefined;
   globalThis.fetch = async (input) => {

@@ -13,6 +13,14 @@ function formatDate(date: string): string {
   }).format(new Date(`${date}T00:00:00.000Z`));
 }
 
+function isDirectVideoUrl(url: string): boolean {
+  try {
+    return /\.(mp4|webm|ogg)$/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
 function ApodCard({ apod }: ApodCardProps) {
   return (
     <article className="apod-card">
@@ -23,6 +31,15 @@ function ApodCard({ apod }: ApodCardProps) {
             src={apod.url}
             alt={apod.title}
             loading="eager"
+          />
+        ) : isDirectVideoUrl(apod.url) ? (
+          <video
+            className="apod-video"
+            src={apod.url}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={`Vídeo astronômico: ${apod.title}`}
           />
         ) : (
           <iframe

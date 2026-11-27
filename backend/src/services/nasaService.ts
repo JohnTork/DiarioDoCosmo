@@ -108,6 +108,53 @@ function plainText(value: string): string {
     .trim();
 }
 
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
+function extractVideoUrl(payload: Record<string, unknown>): string | null {
+  const basicHtml =
+    typeof payload.basic_html === "string" ? payload.basic_html : "";
+
+  const sourceMatch = basicHtml.match(
+    /<source\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i,
+  );
+  if (sourceMatch) {
+    return httpsUrl(decodeHtmlEntities(sourceMatch[1]), false);
+  }
+
+  const iframeMatch = basicHtml.match(
+    /<iframe\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i,
+  );
+  if (iframeMatch) {
+    return httpsUrl(decodeHtmlEntities(iframeMatch[1]), false);
+  }
+
+  if (typeof payload.url === "string") {
+    const fallbackUrl = httpsUrl(payload.url, false);
+    if (fallbackUrl) {
+      const url = new URL(fallbackUrl);
+      if (
+        /\.(mp4|webm|ogg)$/i.test(url.pathname) ||
+        url.hostname === "youtube.com" ||
+        url.hostname === "www.youtube.com" ||
+        url.hostname === "youtu.be" ||
+        url.hostname === "player.vimeo.com" ||
+        url.hostname === "vimeo.com"
+      ) {
+        return fallbackUrl;
+      }
+    }
+  }
+
+  return null;
+}
+
 function normalizeApod(payload: unknown): ApodResponse {
   if (Array.isArray(payload)) {
     payload = payload[0];
@@ -133,13 +180,21 @@ function normalizeApod(payload: unknown): ApodResponse {
     mediaType === "image" && isApodBasic
       ? payload.hdurl
       : payload.url ?? payload.hdurl;
+  const videoUrl = mediaType === "video" ? extractVideoUrl(payload) : null;
+
+  if (mediaType === "video" && !videoUrl) {
+    throw new ApodServiceError(
+      "A API da NASA não informou uma URL reproduzível para o vídeo.",
+      502,
+    );
+  }
 
   return {
     date: requiredString(payload, "date"),
     title: requiredString(payload, "title"),
     explanation: plainText(requiredString(payload, "explanation")),
     media_type: mediaType,
-    url: httpsUrl(imageUrl, true),
+    url: mediaType === "video" ? videoUrl! : httpsUrl(imageUrl, true),
     hdurl: httpsUrl(payload.hdurl, false),
     copyright:
       typeof payload.copyright === "string" && payload.copyright.trim() !== ""
